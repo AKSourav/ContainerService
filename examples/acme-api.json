@@ -1,0 +1,96 @@
+{
+  "family": "acme-api",
+  "launchType": "kata",
+  "cpu": 1024,
+  "memory": 2048,
+  "volumes": [
+    {
+      "name": "api-data",
+      "type": "block",
+      "sizeGiB": 20
+    },
+    {
+      "name": "worker-data",
+      "type": "block",
+      "sizeGiB": 50
+    },
+    {
+      "name": "shared-tmp",
+      "type": "virtiofs"
+    }
+  ],
+  "containers": [
+    {
+      "name": "api",
+      "image": "registry.example.com/acme/api:1.0.0",
+      "essential": true,
+      "memory": 1024,
+      "portMappings": [
+        {
+          "containerPort": 8080
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "api-data",
+          "containerPath": "/var/lib/api"
+        },
+        {
+          "sourceVolume": "shared-tmp",
+          "containerPath": "/shared"
+        }
+      ],
+      "healthCheck": {
+        "command": [
+          "CMD-SHELL",
+          "true"
+        ],
+        "interval": 10,
+        "timeout": 3,
+        "retries": 3,
+        "startPeriod": 2
+      },
+      "secrets": {
+        "DATABASE_PASSWORD": "DATABASE_PASSWORD"
+      }
+    },
+    {
+      "name": "worker",
+      "image": "registry.example.com/acme/worker:1.0.0",
+      "essential": false,
+      "memory": 512,
+      "stopTimeout": 60,
+      "dependsOn": [
+        {
+          "containerName": "api",
+          "condition": "HEALTHY"
+        }
+      ],
+      "mountPoints": [
+        {
+          "sourceVolume": "worker-data",
+          "containerPath": "/var/lib/worker"
+        },
+        {
+          "sourceVolume": "shared-tmp",
+          "containerPath": "/shared",
+          "readOnly": true
+        }
+      ],
+      "secrets": {
+        "REDIS_URL": "REDIS_URL"
+      }
+    },
+    {
+      "name": "cache",
+      "image": "redis:7",
+      "essential": false,
+      "memory": 256,
+      "portMappings": [
+        {
+          "containerPort": 6379
+        }
+      ]
+    }
+  ]
+}
